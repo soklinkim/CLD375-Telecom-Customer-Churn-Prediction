@@ -1,0 +1,12 @@
+[Unit]
+Description=Telco Churn Prediction API (Gunicorn + Flask)
+After=network.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/churn-app
+ExecStart=/home/ubuntu/churn-app/venv/bin/gunicorn --workers 2 --timeout 120 --bind 0.0.0.0:5000 app:app
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

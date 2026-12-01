@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Telco Churn Predictor</title>
+<style>
+  body{font-family:system-ui,Arial,sans-serif;background:#f3f5f9;margin:0;color:#1f2937}
+  header{background:#1e3a8a;color:#fff;padding:18px 28px}
+  header h1{margin:0;font-size:22px} header p{margin:4px 0 0;opacity:.8;font-size:13px}
+  main{max-width:980px;margin:24px auto;padding:0 16px}
+  .card{background:#fff;border-radius:10px;padding:20px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 18px}
+  label{font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:4px}
+  input,select{width:100%;padding:7px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;box-sizing:border-box}
+  .btns{margin-top:18px;display:flex;gap:10px;flex-wrap:wrap}
+  button{padding:10px 18px;border:0;border-radius:6px;font-size:14px;cursor:pointer;background:#1e3a8a;color:#fff}
+  button.alt{background:#e2e8f0;color:#1f2937}
+  #result{display:none} .big{font-size:28px;font-weight:700}
+  .Churn{color:#b91c1c} .Stay{color:#15803d} .err{color:#b91c1c}
+  .bar{height:14px;background:#e5e7eb;border-radius:7px;overflow:hidden;margin:10px 0}
+  .fill{height:100%;background:linear-gradient(90deg,#16a34a,#f59e0b,#dc2626)}
+  pre{background:#0f172a;color:#e2e8f0;padding:12px;border-radius:6px;font-size:12px;overflow:auto}
+</style>
+</head>
+<body>
+<header><h1>Telco Customer Churn Predictor</h1><p>{{ model_name }} &middot; deployed on AWS EC2</p></header>
+<main>
+<div class="card">
+  <form id="f">
+    <div class="grid">
+      <div><label>Tenure Months</label><input name="Tenure Months" type="number" min="0" step="1" value="2" required></div>
+      <div><label>Monthly Charges ($)</label><input name="Monthly Charges" type="number" min="0" step="0.01" value="95.5" required></div>
+      <div><label>Total Charges ($)</label><input name="Total Charges" type="number" min="0" step="0.01" value="191" required></div>
+      {% for field, values in allowed.items() %}
+      <div><label>{{ field }}</label>
+        <select name="{{ field }}">{% for v in values %}<option>{{ v }}</option>{% endfor %}</select></div>
+      {% endfor %}
+    </div>
+    <div class="btns">
+      <button type="submit">Predict churn</button>
+      <button type="button" class="alt" onclick="fillLow()">Load low-risk example</button>
+      <button type="button" class="alt" onclick="fillHigh()">Load high-risk example</button>
+    </div>
+  </form>
+</div>
+<div class="card" id="result"></div>
+</main>
+<script>
+const f = document.getElementById('f');
+function setVals(o){ for (const k in o){ const el=f.elements[k]; if(el) el.value=o[k]; } }
+function fillHigh(){ setVals({"Tenure Months":2,"Monthly Charges":95.5,"Total Charges":191,"Senior Citizen":"Yes","Partner":"No","Dependents":"No","Multiple Lines":"Yes","Internet Service":"Fiber optic","Online Security":"No","Online Backup":"No","Device Protection":"No","Tech Support":"No","Streaming TV":"Yes","Streaming Movies":"Yes","Contract":"Month-to-month","Paperless Billing":"Yes","Payment Method":"Electronic check"}); }
+function fillLow(){ setVals({"Tenure Months":60,"Monthly Charges":65,"Total Charges":3900,"Senior Citizen":"No","Partner":"Yes","Dependents":"Yes","Multiple Lines":"No","Internet Service":"DSL","Online Security":"Yes","Online Backup":"Yes","Device Protection":"Yes","Tech Support":"Yes","Streaming TV":"No","Streaming Movies":"No","Contract":"Two year","Paperless Billing":"No","Payment Method":"Credit card (automatic)"}); }
+fillHigh();
+f.addEventListener('submit', async e => {
+  e.preventDefault();
+  const body = Object.fromEntries(new FormData(f).entries());
+  const box = document.getElementById('result'); box.style.display='block'; box.innerHTML='Predicting...';
+  try {
+    const r = await fetch('/predict', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+    const d = await r.json();
+    if (!r.ok) { box.innerHTML = `<div class="err"><b>Error ${r.status}:</b> ${d.error}</div><pre>${JSON.stringify(d.details||d,null,2)}</pre>`; return; }
+    const pct = (d.churn_probability*100).toFixed(1);
+    box.innerHTML = `<div class="big ${d.prediction}">${d.prediction==='Churn'?'Likely to CHURN':'Likely to STAY'}</div>
+      <div>Churn probability: <b>${pct}%</b> &middot; Risk level: <b>${d.risk_level}</b></div>
+      <div class="bar"><div class="fill" style="width:${pct}%"></div></div>
+      <details><summary>API response (JSON)</summary><pre>${JSON.stringify(d,null,2)}</pre></details>`;
+  } catch (err) { box.innerHTML = `<div class="err">Could not reach the API: ${err}</div>`; }
+});
+</script>
+</body>
+</html>
